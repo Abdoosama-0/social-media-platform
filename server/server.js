@@ -34,9 +34,7 @@ app.use(cookieParser())
 const cors = require('cors');
 
 app.use(cors({
-     origin: (origin, callback) => {
-    callback(null, true); // السماح بأي origin
-  },
+    origin: true,
     credentials: true,
   }));
 

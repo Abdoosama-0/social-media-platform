@@ -15,7 +15,6 @@ const {
 } = require('../controllers/authController')
 
 const {
-  isLoggedIn,
   verifyToken
 } = require('../Middleware/authMiddleware')
 
@@ -37,7 +36,7 @@ router.post('/verifyOtp', verifyOtp)
 
 router.post('/localLogin', localLogin)
 
-router.get("/google", isLoggedIn, googleAuth)
+router.get("/google", googleAuth)
 
 
 router.get("/google/callback", googleAuthCallback)

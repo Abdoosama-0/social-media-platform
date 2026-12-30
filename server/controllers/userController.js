@@ -1,4 +1,5 @@
 require('dotenv').config()
+const sessionCookie = require("../config/sessionCookie");
 const redis=require('../config/redis')
 const User=require('../models/User')
 const {isValidEmail} = require('../utility/validate')
@@ -109,7 +110,7 @@ const updateUserData=async(req,res)=>{
 const deleteUser=async(req,res)=>{
     const user = await User.findByIdAndDelete(req.user.userID)
     if(!user){ return res.status(404).json({msg:"there is no user"})}
-    res.clearCookie("access_token");
+    res.clearCookie("access_token", sessionCookie);
     await redis.del(`refresh:${req.user.userID}`);
     return res.status(200).json({msg:"user deleted successfully",user:user})
 }

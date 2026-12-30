@@ -1,4 +1,5 @@
 const jwt=require('jsonwebtoken')
+const sessionCookie = require("../config/sessionCookie");
 const redis = require('../config/redis')
 const User=require('../models/User')
 //========================================================================
@@ -31,7 +32,6 @@ const refreshAccessToken = (refreshToken) => {
 
 const verifyToken= async (req, res, next) => {
     const accessToken = req.cookies.access_token 
-    console.log("accessToken = "+accessToken)
     if (!accessToken) {
       console.log("Unauthorized, you must have accessToken to do this")
         return res.status(401).json({ message: "Unauthorized, you must have accessToken to do this" });
@@ -49,7 +49,7 @@ const user = await User.findById(decodedPayload.userID);
 
         
         if (user.isBanded) {
-            res.clearCookie("access_token");
+            res.clearCookie("access_token", sessionCookie);
             await redis.del(`refresh:${user.userID}`);
             return res.status(403).json({ msg: "You have been blocked. Please contact support." });
         }
@@ -67,7 +67,7 @@ const user = await User.findById(decodedPayload.userID);
           const refresh= await redis.get((`refresh:${userPayload.userID}`))
          if (!refresh) {
           console.log("Refresh token not found")
-  res.clearCookie("access_token");
+  res.clearCookie("access_token", sessionCookie);
   return res.status(401).json({
     msg: "Refresh token not found",
   });
@@ -77,7 +77,7 @@ const user = await User.findById(decodedPayload.userID);
             console.log("failed refreshToken")
             return res.status(500).json({ error: "failed refreshToken",msg:error.message  });
           }
-          res.cookie("access_token", newAccessToken, { httpOnly: true, secure: false, });
+          res.cookie("access_token", newAccessToken, sessionCookie);
        
           req.user = userPayload;
           return next();

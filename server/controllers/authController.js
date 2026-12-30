@@ -1,4 +1,5 @@
 require('dotenv').config()
+const sessionCookie = require("../config/sessionCookie");
 const User = require('../models/User')
 const passport = require('passport')
 
@@ -30,14 +31,7 @@ const localLogin = (req, res, next) => {
     const accessToken = jwt.sign(Payload, process.env.SECRET_TOKEN, { expiresIn: "1h" });
     const refreshToken = jwt.sign(Payload, process.env.SECRET_TOKEN,{ expiresIn: "30d" });
     await redis.set(`refresh:${user._id.toString()}`, refreshToken);
-    res.cookie("access_token", accessToken, { 
-      
-      httpOnly: true, secure: true,
-        sameSite: "none",
-
-
-
-     });
+    res.cookie("access_token", accessToken, sessionCookie);
 
     return res.json({ msg: 'logged in successfully', userData: user, accessToken, refreshToken });
   })(req, res, next)
@@ -71,7 +65,7 @@ const googleAuthCallback = async (req, res, next) => {
     const accessToken = jwt.sign(Payload, process.env.SECRET_TOKEN, { expiresIn: "1h" });
     const refreshToken = jwt.sign(Payload, process.env.SECRET_TOKEN);
     await redis.set(`refresh:${user.user._id.toString()}`, refreshToken);
-    res.cookie("access_token", accessToken, { httpOnly: true, secure: false, });
+    res.cookie("access_token", accessToken, sessionCookie);
     //==========================================
     const redirectUrl = new URL(process.env.FRONTEND_URL);
     redirectUrl.hash = "google-login";
@@ -85,7 +79,7 @@ const googleAuthCallback = async (req, res, next) => {
 const logout = async (req, res) => {
 
 
-  res.clearCookie("access_token");
+  res.clearCookie("access_token", sessionCookie);
   await redis.del(`refresh:${req.user.userID}`);
   res.status(200).json({ msg: "Logged out successfully" })
 
@@ -251,7 +245,6 @@ const recreatePassword = async (req, res) => {
 
 const isLoggedIn1 = (req, res) => {
   const accessToken = req.cookies.access_token 
-    console.log("accessToken = "+accessToken)
     if (!accessToken) {
         console.log("Unauthorized, you must have accessToken to do this")
         return res.status(401).json({ message: "Unauthorized, you must have accessToken to do this" });
