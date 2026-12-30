@@ -61,7 +61,9 @@ const googleAuthCallback = async (req, res, next) => {
     await redis.set(`refresh:${user.user._id.toString()}`, refreshToken);
     res.cookie("access_token", accessToken, { httpOnly: true, secure: false, });
     //==========================================
-    return res.redirect(process.env.FRONTEND_URL)
+    const redirectUrl = new URL(process.env.FRONTEND_URL);
+    redirectUrl.hash = "google-login";
+    return res.redirect(redirectUrl.href);
 
 
 

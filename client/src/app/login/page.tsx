@@ -42,7 +42,7 @@ const Page = () => {
         setError(data.msg || "Login failed");
         return;
       }
-      alert("logged in successfully");
+      alert("Welcome back, " + data.userData.username + "!");
 
       setUser({
         userName: data.userData.username,

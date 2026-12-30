@@ -18,7 +18,6 @@ export default function Home() {
     });
     const data = await res.json();
     if (!res.ok) {
-      alert("wrong");
       return false;
     }
     setUser({
@@ -28,7 +27,11 @@ export default function Home() {
       photo: data.user.profileImageURL,
       role: data.user.role,
     });
-    alert("Welcome back, " + data.user.username + "!");
+    if (window.location.hash === "#google-login") {
+      window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+      alert("Welcome back, " + data.user.username + "!");
+    }
+    
     return true;
   };
 
