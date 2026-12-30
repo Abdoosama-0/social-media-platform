@@ -146,7 +146,7 @@ const Page = () => {
 
           <a
             className="btn btn-secondary btn-md w-full inline-flex"
-            href="http://localhost:5000/auth/google"
+            href={`${process.env.NEXT_PUBLIC_API_URL}/auth/google`}
           >
             Login with Google
           </a>
