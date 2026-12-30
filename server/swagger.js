@@ -10,7 +10,7 @@ const options = {
     },
     servers: [
       {
-        url: process.env.API_URL,
+        url: process.env.API_URL || "/",
       },
     ],
     components: {
@@ -25,8 +25,12 @@ const options = {
   },
 
   apis: [
-    "./docs/*.swagger.js",
-  ],
+    // Explicit paths let the serverless bundler trace the source annotations.
+    require.resolve("./docs/admin.swagger.js"),
+    require.resolve("./docs/auth.swagger.js"),
+    require.resolve("./docs/posts.swagger.js"),
+    require.resolve("./docs/users.swagger.js"),
+  ].map(file => file.replaceAll("\\", "/")),
 };
 
 const swaggerSpec = swaggerJsDoc(options);

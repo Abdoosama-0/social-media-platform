@@ -11,18 +11,7 @@ const cookieParser = require("cookie-parser");
 require('./config/database') 
 
 //=================swagger========================
-const swaggerUi = require("swagger-ui-express");
-const swaggerSpec = require("./swagger");
-
-app.use(
-  "/api-docs",
-  swaggerUi.serve,
-  swaggerUi.setup(swaggerSpec, {
-    swaggerOptions: {
-      withCredentials: true,
-    },
-  })
-);
+app.use("/api-docs", require("./routes/swaggerRoutes"));
 console.log(`Swagger docs available at ${process.env.API_URL}/api-docs`);
 
 //===============================================
