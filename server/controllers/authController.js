@@ -49,6 +49,18 @@ const googleAuth = passport.authenticate("google", { scope: ["profile", "email"]
 const googleAuthCallback = async (req, res, next) => {
   passport.authenticate("google", { session: false }, async (err, user, info) => {
     if (err || !user) {
+      // Log only known failure categories. OAuth errors can contain credentials.
+      let reason = "authentication_failed";
+      if (req.query.error === "access_denied") reason = "access_denied";
+      else if (err?.code === "invalid_client") reason = "invalid_client";
+      else if (err?.code === "invalid_grant") reason = "invalid_grant";
+      else if (err?.code === 11000) reason = "duplicate_user_field";
+      else if (err?.name === "ValidationError") reason = "user_validation";
+      else if (/^Mongo/.test(err?.name)) reason = "database_error";
+      else if (err?.name === "InternalOAuthError") reason = "google_request_failed";
+      else if (err?.name === "TokenError") reason = "token_exchange_failed";
+      else if (!err) reason = "no_user";
+      console.error("Google OAuth callback failed", { reason });
       return res.status(400).json({ message: "Google authentication failed" });
     }
 
