@@ -8,31 +8,16 @@ import { formatPostDate } from "./formatPostDate";
 import { useUserData } from "@/store/userData";
 import PostMenu from "./PostMenu";
 import { HiChevronLeft, HiChevronRight } from "react-icons/hi";
-import type { Media, Post as PostType } from "@/types";
-
-type PostProps = {
-  isFollowingAuthor: boolean;
-  _id: string;
-  author: {
-    _id: string;
-    name: string;
-    profileImageURL: string;
-  };
-  title: string;
-  media: Media[];
-  likes: string[];
-  likesCount: number;
-  comments: PostType["comments"];
-  commentsCount: number;
-  createdAt: string;
-};
+import type { Post as PostType } from "@/types";
 
 type Props = {
-  post: PostProps;
+  post: PostType;
+  onFollow?: (id: string) => Promise<void>;
+  followPending?: boolean;
   setPosts?: React.Dispatch<React.SetStateAction<PostType[]>>;
 };
 
-const Post = ({ post, setPosts }: any) => {
+const Post = ({ post, setPosts, onFollow, followPending }: Props) => {
   const { id } = useUserData.getState();
 
   const [preview, setPreview] = React.useState("");
@@ -140,8 +125,9 @@ const Post = ({ post, setPosts }: any) => {
                 onClick={(e) => {
                   e.preventDefault();
                   e.stopPropagation();
-                  handleFollowToggle(post.author._id);
+                  (onFollow ?? handleFollowToggle)(post.author._id);
                 }}
+                disabled={followPending}
                 className="btn btn-secondary btn-sm"
                 type="button"
               >

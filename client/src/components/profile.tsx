@@ -15,7 +15,10 @@ type ProfileProps = {
 };
 
 const Profile = ({setData, data, posts, setPosts }: ProfileProps) => {
+  const [pending, setPending] = React.useState(false);
   const handleFollowToggle = async (userId: string) => {
+    if (pending || userId !== data?.user._id) return;
+    setPending(true);
     try {
       const res = await fetch(
         `${process.env.NEXT_PUBLIC_API_URL}/users/${userId}/follow`,
@@ -26,14 +29,14 @@ const Profile = ({setData, data, posts, setPosts }: ProfileProps) => {
       );
 
       if (!res.ok) return;
+      const { isFollowing } = await res.json();
+      if (typeof isFollowing !== "boolean") return;
       setData?.((prev:any) =>
-        prev
+        prev?.user._id === userId && Boolean(prev.isFollowingAuthor) !== isFollowing
           ? {
               ...prev,
-              isFollowingAuthor: !prev.isFollowingAuthor,
-              followersCount: prev.isFollowingAuthor
-                ? prev.followersCount - 1
-                : prev.followersCount + 1,
+              isFollowingAuthor: isFollowing,
+              followersCount: Math.max(0, prev.followersCount + (isFollowing ? 1 : -1)),
             }
           : prev
       );
@@ -43,13 +46,15 @@ const Profile = ({setData, data, posts, setPosts }: ProfileProps) => {
           p.author._id === userId
             ? {
                 ...p,
-                isFollowingAuthor: !p.isFollowingAuthor,
+                isFollowingAuthor: isFollowing,
               }
             : p
         )
       );
     } catch (error) {
-      console.log(error);
+      console.error(error);
+    } finally {
+      setPending(false);
     }
   };
 
@@ -94,6 +99,7 @@ const Profile = ({setData, data, posts, setPosts }: ProfileProps) => {
           {!isOwnProfile && (
   <button
     type="button"
+    disabled={pending}
     onClick={() => handleFollowToggle(data.user._id)}
     className="btn btn-secondary btn-md"
   >
@@ -119,7 +125,7 @@ const Profile = ({setData, data, posts, setPosts }: ProfileProps) => {
             <div className="stat-card text-center py-3">
               <div className="flex items-center justify-center gap-1">
                 <p className="text-lg font-semibold">{data.followersCount}</p>
-                <Followers id={data.user._id} />
+                <Followers key={String(data.isFollowingAuthor)} id={data.user._id} />
               </div>
               <p className="text-xs text-muted">Followers</p>
             </div>
@@ -177,7 +183,8 @@ const Profile = ({setData, data, posts, setPosts }: ProfileProps) => {
       {data.postsCount > 0 ? (
         <div className="flex flex-col gap-6">
           {posts.map((post) => (
-            <Post key={post._id} post={post} setPosts={setPosts} />
+            <Post key={post._id} post={post} setPosts={setPosts}
+              onFollow={handleFollowToggle} followPending={pending} />
           ))}
         </div>
       ) : (

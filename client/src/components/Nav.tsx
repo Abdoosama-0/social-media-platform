@@ -74,7 +74,7 @@ const Nav = () => {
         <span className="hidden sm:inline">Logout</span>
      
       </button>
-         <Search />
+         <Search onSelect={() => setMobileOpen(false)} />
     </>
   ) : (
     <>
