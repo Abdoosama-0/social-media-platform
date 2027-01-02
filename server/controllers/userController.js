@@ -38,6 +38,7 @@ const getMyData = async (req, res) => {
     const currentUserId = req.user.userID;
 
     const user = await User.findById(req.user.userID)
+      .select("-password")
       .populate({
         path: "posts",
         populate: {
@@ -53,7 +54,7 @@ const getMyData = async (req, res) => {
       });
     }
 
-const formattedPosts = user.posts
+const formattedPosts = (user.posts || [])
   .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
   .map((post) => ({
     ...post,
@@ -67,8 +68,8 @@ const formattedPosts = user.posts
     return res.status(200).json({
       user,
       postsCount: formattedPosts.length,
-      followersCount: user.followers.length,
-      followingCount: user.following.length,
+      followersCount: user.followers?.length || 0,
+      followingCount: user.following?.length || 0,
     });
   } catch (error) {
     return res.status(500).json({
@@ -114,80 +115,30 @@ const deleteUser=async(req,res)=>{
     await redis.del(`refresh:${req.user.userID}`);
     return res.status(200).json({msg:"user deleted successfully",user:user})
 }
-const follow = async (req, res) => {
-  const userID = req.params.userId;
-
-  if (!userID) {
-    return res.status(400).json({
-      msg: "Please provide a userID to follow",
-    });
-  }
-
-  const user = await User.findById(req.user.userID);
-
-  if (!user) {
-    return res.status(404).json({
-      msg: "User not found",
-    });
-  }
-
-  const userToFollow = await User.findById(userID);
-
-  if (!userToFollow) {
-    return res.status(404).json({
-      msg: "User to follow not found",
-    });
-  }
-
-  // منع متابعة النفس
-  if (user._id.toString() === userID) {
-    return res.status(400).json({
-      msg: "You cannot follow yourself",
-    });
-  }
-
-  const isFollowing = user.following.some(
-    (id) => id.toString() === userID
-  );
-
-  if (isFollowing) {
-    // unfollow
-    user.following = user.following.filter(
-      (id) => id.toString() !== userID
-    );
-
-    userToFollow.followers =
-      userToFollow.followers.filter(
-        (id) => id.toString() !== user._id.toString()
-      );
-
-    await user.save();
-    await userToFollow.save();
-
-    return res.status(200).json({
-      msg: "Unfollowed successfully",
-      isFollowing: false,
-    });
-  }
-
-  // follow
-  user.following.push(userID);
-  userToFollow.followers.push(user._id);
-
-  await user.save();
-  await userToFollow.save();
-
-  return res.status(200).json({
-    msg: "Followed successfully",
-    isFollowing: true,
-  });
-};
+// Commit both edges together on a MongoDB replica set.
+const follow = async (req,res) => {
+  const viewer=req.user.userID,target=req.params.userId
+  if(!require('mongoose').isObjectIdOrHexString(target)||viewer===target.toLowerCase())
+    return res.status(400).json({msg:'Invalid follow target'})
+  const result=await User.db.transaction(async session=>{
+    const user=await User.findById(viewer).select('following').session(session)
+    if(!user||!await User.exists({_id:target}).session(session))return null
+    const following=!user.following.some(id=>id.equals(target))
+    const op=following?'$addToSet':'$pull'
+    await User.updateOne({_id:viewer},{[op]:{following:target}},{session})
+    await User.updateOne({_id:target},{[op]:{followers:viewer}},{session})
+    return following
+  })
+  if(result===null)return res.status(404).json({msg:'User not found'})
+  res.json({msg:result?'Followed successfully':'Unfollowed successfully',isFollowing:result})
+}
 const getUserData = async (req, res) => {
   try {
 const currentUserId = req.user.userID;
         const { userId } = req.params;
 
     const user = await User.findById(userId)
+      .select("-password")
       .populate({
         path: "posts",
         populate: {
@@ -208,7 +159,7 @@ let isFollowingAuthor = null;
   (id) => id.toString() === currentUserId
 );
   }
-const formattedPosts = user.posts
+const formattedPosts = (user.posts || [])
   .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
   .map((post) => ({
     ...post,

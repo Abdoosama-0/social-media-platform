@@ -42,5 +42,6 @@ const postSchema = new Schema({
 
 }, { timestamps: true });
 
+postSchema.index({createdAt:-1,_id:-1})
 const Post = mongoose.model('Post', postSchema)
 module.exports = Post

@@ -6,6 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "benchmark:media": "node scripts/media.cjs",
     "lint": "eslint"
   },
   "dependencies": {

@@ -1,3 +1,4 @@
+import Image from 'next/image';
 import React from "react";
 import Like from "./Like";
 import Likes from "./Likes";
@@ -169,7 +170,8 @@ const Post = ({ post, setPosts }: any) => {
         >
           <div className="media-frame rounded-none">
             {sortedMedia[currentIndex].type === "image" ? (
-              <img
+              <Image width={1080} height={720} sizes="(max-width: 672px) 100vw, 672px" loading="lazy"
+                unoptimized={!/^https:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\//.test(sortedMedia[currentIndex].url)}
                 src={sortedMedia[currentIndex].url}
                 alt={`Post media ${currentIndex + 1}`}
                 className="cursor-zoom-in"
@@ -179,7 +181,7 @@ const Post = ({ post, setPosts }: any) => {
                 }}
               />
             ) : (
-              <video
+              <video preload="none"
                 src={sortedMedia[currentIndex].url}
                 controls
                 className="cursor-default"

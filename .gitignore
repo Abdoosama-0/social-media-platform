@@ -43,3 +43,4 @@
 # back
 /server/node_modules/
 /server/.env
+/client/media-results.json

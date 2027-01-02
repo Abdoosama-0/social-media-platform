@@ -1,0 +1,104 @@
+# Exercise the real API against disposable services. Verify Vercel's Git deployments on main.
+name: Trendy checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  api:
+    name: Feed and API checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: --health-cmd "redis-cli ping" --health-interval 3s --health-timeout 3s --health-retries 20
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - name: Start single-node replica set for follow transactions
+        run: |
+          docker run --detach --name database --network host mongo:7.0.24 mongod --bind_ip 127.0.0.1 --replSet rs0
+          for i in {1..30}; do
+            if docker exec database mongosh --quiet --eval 'db.adminCommand({ping:1})'; then break; fi
+            sleep 2
+          done
+          docker exec database mongosh --quiet --eval 'rs.initiate({_id:"rs0",members:[{_id:0,host:"127.0.0.1:27017"}]})'
+          docker exec database mongosh --quiet --eval 'while(!db.hello().isWritablePrimary) sleep(250)'
+      - run: npm ci
+      - run: npm run build
+      - run: npm run coverage
+      - name: Record feed timings and coverage
+        run: |
+          node - <<'NODE' >> "$GITHUB_STEP_SUMMARY"
+          const r=require('./results.json')
+          console.log('### First page · 100,000 synthetic posts')
+          console.log('|Path|Samples|p50 ms|p95 ms|JSON bytes|\n|---|---:|---:|---:|---:|')
+          for(const x of r.feed)console.log('|'+Object.values(x).join('|')+'|')
+          console.log('\nCache hits: '+r.hits+'/100. Backend line coverage: '+require('./coverage/coverage-summary.json').total.lines.pct+'%.')
+          NODE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: feed-and-coverage
+          path: |
+            server/results.json
+            server/coverage/
+  web:
+    name: Frontend and image processing
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - run: npm ci
+      - run: npm run benchmark:media
+      - uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-image-sizes
+          path: client/media-results.json
+      - run: npm run build
+        env:
+          NEXT_PUBLIC_API_URL: https://social-media-platform-3f5i.vercel.app
+  production:
+    name: Verify Vercel production
+    needs: [api, web]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: read
+      statuses: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Wait for both Vercel project statuses on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in {1..45}; do
+            states=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/status" --jq '[.statuses[] | select(.context | test("^Vercel . social-media-platform-(3f5i|hvuh)$")) | .state]')
+            echo "$states"
+            if jq -e 'any(.=="failure" or .=="error")' <<< "$states"; then exit 1; fi
+            if jq -e 'length==2 and all(.=="success")' <<< "$states"; then exit 0; fi
+            sleep 12
+          done
+          exit 1
+      - run: node server/scripts/production.cjs

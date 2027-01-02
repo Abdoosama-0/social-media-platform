@@ -8,105 +8,40 @@ import CreatePost from "./CreatePost";
 
 const Posts = () => {
   const [posts, setPosts] = useState<any>([]);
-  const [page, setPage] = useState(1);
-  const [hasMore, setHasMore] = useState(true);
-  const [loading, setLoading] = useState(false);
-
-  const fetchPosts = async (pageNumber: number) => {
-    try {
-      setLoading(true);
-      const res = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL}/posts?page=${pageNumber}`,
-        {
-          credentials: "include",
-        }
-      );
-
-      if (!res.ok) return;
-
-      const data = await res.json();
-
-      setHasMore(data.hasMore);
-
-      setPosts((prev:any) => {
-        let updatedPosts: PostType[];
-
-        if (pageNumber === 1) {
-          updatedPosts = [...data.posts, ...prev];
-        } else {
-          updatedPosts = [...prev, ...data.posts];
-        }
-
-        const uniquePosts = updatedPosts.filter(
-          (post, index, self) =>
-            index === self.findIndex((p) => p._id === post._id)
-        );
-
-        localStorage.setItem("posts", JSON.stringify(uniquePosts));
-
-        return uniquePosts;
+  const cursor = React.useRef<string|null>(null);
+  const pending = React.useRef(false);
+  const done = React.useRef(false);
+  const [loading,setLoading]=useState(false);
+  const [error,setError]=useState(false);
+  const [hasMore,setHasMore]=useState(true);
+  const fetchPosts=React.useCallback(async()=>{
+    if(pending.current || done.current) return;
+    pending.current=true;
+    setLoading(true);
+    setError(false);
+    try{
+      const query=cursor.current ? "?cursor="+encodeURIComponent(cursor.current) : "";
+      const res=await fetch(process.env.NEXT_PUBLIC_API_URL+"/posts"+query,{credentials:"include",cache:"no-store"});
+      if(!res.ok) throw new Error("Feed unavailable");
+      const data=await res.json();
+      cursor.current=data.nextCursor;
+      done.current=!data.nextCursor;
+      setHasMore(!done.current);
+      setPosts((prev:PostType[])=>{
+        const seen=new Set(prev.map(p=>p._id));
+        return [...prev,...data.posts.filter((p:PostType)=>!seen.has(p._id))];
       });
-    } catch (err) {
-      console.log(err);
-    } finally {
-      setLoading(false);
-    }
-  };
-const validateLocalPosts = async () => {
-  const savedPosts = JSON.parse(localStorage.getItem("posts") || "[]");
-
-  if (savedPosts.length === 0) return [];
-
-  const ids = savedPosts.map((post: PostType) => post._id);
-
-  const res = await fetch(
-    `${process.env.NEXT_PUBLIC_API_URL}/posts/exists`,
-    {
-      method: "POST",
-      credentials: "include",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ ids }),
-    }
-  );
-
-  if (!res.ok) return [];
-
-  const data = await res.json();
-
-  localStorage.setItem("posts", JSON.stringify(data.posts));
-  return data.posts;
-};
-useEffect(() => {
-  const init = async () => {
- await validateLocalPosts();
-await fetchPosts(1);
-  };
-
-  init();
-}, []);
-
-  useEffect(() => {
-    const handleScroll = () => {
-      if (
-        window.innerHeight + window.scrollY >=
-          document.body.offsetHeight - 200 &&
-        hasMore &&
-        !loading
-      ) {
-        setPage((prev) => prev + 1);
-      }
+    }catch{setError(true)}
+    finally{pending.current=false;setLoading(false)}
+  },[]);
+  useEffect(()=>{
+    void fetchPosts();
+    const scroll=()=>{
+      if(window.innerHeight+window.scrollY>=document.body.offsetHeight-200) void fetchPosts();
     };
-
-    window.addEventListener("scroll", handleScroll);
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, [hasMore, loading]);
-
-  useEffect(() => {
-    if (page === 1) return;
-    fetchPosts(page);
-  }, [page]);
+    window.addEventListener("scroll",scroll);
+    return ()=>window.removeEventListener("scroll",scroll);
+  },[fetchPosts]);
 
   return (
     <div className="flex flex-col gap-6 max-w-2xl mx-auto">
@@ -133,11 +68,11 @@ await fetchPosts(1);
 
       <div className="flex justify-center pb-8">
         <button
-          onClick={() => window.location.reload()}
+          hidden={!hasMore} disabled={loading} onClick={fetchPosts}
           className="btn btn-secondary btn-md"
           type="button"
         >
-          Load more
+          {error ? "Retry loading posts" : "Load more"}
         </button>
       </div>
     </div>

@@ -15,10 +15,15 @@
  *       - cookieAuth: []
  *     parameters:
  *       - in: query
+ *         name: cursor
+ *         schema:
+ *           type: string
+ *         description: Pass nextCursor instead of page.
+ *       - in: query
  *         name: page
  *         schema:
  *           type: integer
- *           default: 1
+ *           minimum: 1
  *         description: Page number
  *     responses:
  *       200:
@@ -458,4 +463,29 @@
  *         description: Comment not found
  *       500:
  *         description: Server error
+ */
+
+/**
+ * @swagger
+ * /posts/exists:
+ *   post:
+ *     summary: Check saved post IDs
+ *     tags: [Posts]
+ *     security:
+ *       - cookieAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [ids]
+ *             properties:
+ *               ids:
+ *                 type: array
+ *                 items:
+ *                   type: string
+ *     responses:
+ *       200:
+ *         description: Existing posts
  */

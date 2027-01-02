@@ -5,7 +5,7 @@ const app=express()
 app.use(express.json())
 
 const redis = require("./config/redis") 
-redis.set("testKey1", "hello world")
+
 const cookieParser = require("cookie-parser");
 
 require('./config/database') 
@@ -34,6 +34,7 @@ app.use(passport.initialize())
 //=======================================middleware======================
 
 
+app.use(require('./utility/feed').invalidate)
 const authRoutes=require('./routes/authRoutes')
 app.use('/auth',authRoutes)
 
@@ -48,7 +49,8 @@ app.use('/admins',adminRoutes)
 //======================================================================
 require('./Middleware/errorMiddleware')(app)
 //=========================================================================
-PORT=process.env.port|| 5000
-app.listen(PORT ,()=>{
+module.exports=app
+const PORT=process.env.PORT||process.env.port||5000
+if(require.main===module) app.listen(PORT ,()=>{
     console.log(`listening on http://localhost:${PORT}`)
 })

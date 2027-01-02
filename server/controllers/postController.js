@@ -1,68 +1,6 @@
 const Post=require('../models/Post')
 const User=require('../models/User')
-//http://localhost:3000/posts/?page=1
-const getPosts = async (req, res) => {
-  try {
-    const limit = 10;
-
-    const page = parseInt(req.query.page) || 1;
-    const skip = (page - 1) * limit;
-    const currentUser = await User.findById(req.user.userID)
-      .select("following")
-      .lean();
-      if (!currentUser) {
-        return res.status(404).json({
-          msg: "User not found",
-          
-        });
-      }
-
-    const followingSet = new Set(
-      currentUser.following.map(id => id.toString())
-    );
-
-    const posts = await Post.find()
-      .populate(
-        "author",
-        "name profileImageURL"
-      )
-      .sort({ createdAt: -1 })
-      .skip(skip)
-      .limit(limit)
-      .lean();
-
-    const postsWithCommentsCount = posts.map((post) => ({
-      ...post,
-      commentsCount: post.comments?.length || 0,
-
-      // هل المستخدم الحالي متابع صاحب البوست؟
-      isFollowingAuthor: followingSet.has(
-        post.author._id.toString()
-      ),
-       isLiked: post.likes.some(
-    (id) => id.toString() === currentUser._id.toString()
-  ),
-    }));
-
-    const count =
-      await Post.countDocuments();
-
-    res.json({
-      posts: postsWithCommentsCount,
-      count,
-      currentPage: page,
-      hasMore:
-        skip + posts.length < count,
-    });
-
-  } catch (err) {
-    console.log(err);
-
-    res.status(500).json({
-      msg: "server error",
-    });
-  }
-};
+const {getPosts}=require('../utility/feed')
 const getPost = async (req, res) => {
   try {
         const currentUserId = req.user.userID;
@@ -216,7 +154,11 @@ const updatePost= async(req,res)=>{
 
     }
 
-    const updatedPost = await Post.findByIdAndUpdate(postId, req.body, { new: true });
+    // Engagement arrays and counters belong to their dedicated atomic operations.
+    const changes = {}
+    if(typeof req.body.title==='string') changes.title=req.body.title
+    if(req.files?.length) changes.media=req.files.map((file,order)=>({type:file.mimetype.startsWith('video/')?'video':'image',url:file.path,order}))
+    const updatedPost = await Post.findByIdAndUpdate(postId, {$set:changes}, { new: true });
 
     res.status(200).json({ msg: "Post updated successfully", post: updatedPost });
 
@@ -243,40 +185,19 @@ const Like = async (req, res) => {
   const { postId } = req.params;
 
     const currentUserId = req.user.userID;
-
-  const post = await Post.findById(postId);
-
-  if (!post) {
-    return res.status(404).json({
-      msg: "post not found",
-    });
-  }
-
-  const userId = req.user.userID;
-
-  const alreadyLiked = post.likes.some(
-    (id) => id.toString() === userId
-  );
-
-  if (alreadyLiked) {
-    post.likes = post.likes.filter(
-      (id) => id.toString() !== userId
-    );
-  } else {
-    post.likes.push(userId);
-  }
-
-  post.likesCount = post.likes.length;
-
-  await post.save();
-
-  const updatedPost = await Post.findById(postId)
+  // Toggle and count in the same atomic update.
+  const id=new (require('mongoose').Types.ObjectId)(currentUserId)
+  const updatedPost=await Post.findByIdAndUpdate(postId,[
+    {$set:{likes:{$cond:[{$in:[id,'$likes']},{$setDifference:['$likes',[id]]},{$setUnion:['$likes',[id]]}]}}},
+    {$set:{likesCount:{$size:'$likes'}}}
+  ],{new:true})
     .populate(
       "author",
       "name profileImageURL"
     )
     .lean();
 
+  if(!updatedPost)return res.status(404).json({msg:'post not found'})
   updatedPost.commentsCount =
     updatedPost.comments?.length || 0;
 
@@ -458,6 +379,3 @@ const checkPostsExist = async (req, res) => {
 };
 //=============================================
 module.exports={checkPostsExist,getPostLikes,getPostComments,getPosts,createPost,Like,getPost,getUserPosts,addComment,updatePost,deletePost,deleteComment,updateComment,getMyPosts}
-
-
-
