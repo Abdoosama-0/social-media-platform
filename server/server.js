@@ -8,7 +8,7 @@ const redis = require("./config/redis")
 
 const cookieParser = require("cookie-parser");
 
-require('./config/database') 
+const connectDB = require('./config/database')
 
 //=================swagger========================
 app.use("/api-docs", require("./routes/swaggerRoutes"));
@@ -33,6 +33,26 @@ const passport =require('./config/passport')
 app.use(passport.initialize())
 //=======================================middleware======================
 
+
+app.use(['/auth', '/users', '/posts', '/admins', '/ready'], async (req, res, next) => {
+  try {
+    await connectDB()
+  } catch {
+    return res.status(503).json({msg: 'Database unavailable. Please try again shortly.'})
+  }
+  next()
+})
+
+app.get('/ready', async (req, res) => {
+  res.set('Cache-Control', 'no-store')
+  try {
+    await require('./models/User').exists({_id: '000000000000000000000000'}).maxTimeMS(2000)
+    if (!redis.isReady || await redis.ping() !== 'PONG') throw new Error('Redis unavailable')
+    res.json({ready: true})
+  } catch {
+    res.status(503).json({ready: false})
+  }
+})
 
 app.use(require('./utility/feed').invalidate)
 const authRoutes=require('./routes/authRoutes')

@@ -1,16 +1,21 @@
-require('dotenv').config();
+// Share one connection attempt per server instance and retry after failures.
+const mongoose = require('mongoose')
+let pending
 
-const mongoose = require('mongoose');
-const connectDB=async()=>{
-    try{
-        await
-mongoose.connect(process.env.MONGODB_URI)
-console.log("✅ Connected to database ")
-
-}catch(error){
-    console.log("❌ connection failed\n" , error.message);
+module.exports = function connectDB() {
+  if (mongoose.connection.readyState === 1) return Promise.resolve(mongoose)
+  if (!pending) {
+    pending = mongoose.connect(process.env.MONGODB_URI?.trim(), {
+      serverSelectionTimeoutMS: 7000,
+      connectTimeoutMS: 5000,
+      maxPoolSize: 10,
+      family: 4
+    }).catch(error => {
+      const servers = Array.from(error.reason?.servers?.values?.() || [])
+      console.error('Mongo connection failed', error.name, error.code,
+        servers.map(s => s.error?.cause?.code || s.error?.name))
+      throw error
+    }).finally(() => { pending = undefined })
+  }
+  return pending
 }
-}
-connectDB(); 
-
-// write require('./config/database')  in server.js to connect to the database

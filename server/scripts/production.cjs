@@ -17,6 +17,7 @@ async function check(path,status,valid){
 }
 Promise.all([
   check('https://social-media-platform-hvuh.vercel.app/',200,s=>s.includes('/_next/')),
+  check(base+'/ready',200,s=>JSON.parse(s).ready===true),
   check(base+'/',200,s=>s.includes('SocialNet-API')),
   check(base+'/posts',401,s=>s.includes('Unauthorized')),
   check(base+'/api-docs/',200,s=>s.includes('swagger-ui')),

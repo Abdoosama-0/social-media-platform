@@ -30,8 +30,12 @@ async function request(route,i=0,body,status=200){
   assert.equal(r.status,status,route+' '+text.slice(0,100))
   return {data:JSON.parse(text),bytes:Buffer.byteLength(text),cache:r.headers.get('x-feed-cache')}
 }
+test('readiness checks MongoDB and Redis, and login reaches user lookup',async()=>{
+  assert.equal((await request('/ready',-1)).data.ready,true)
+  await request('/auth/localLogin',-1,{username:randomUUID(),password:randomUUID()},401)
+})
 before(async()=>{
-  await mongoose.connection.asPromise()
+  await require('../config/database')()
   assert.equal(mongoose.connection.name,name)
   await redis.ping()
   await Promise.all([User.init(),Post.init()])

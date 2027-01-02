@@ -16,7 +16,7 @@ const localLogin = (req, res, next) => {
   passport.authenticate('local', { session: false }, async (err, user, info) => {
     if (err) {
       console.log(err || "Server error")
-      return res.status(500).json({ msg: `Server error ${err}`, error: err })
+      return res.status(503).json({ msg: "Login temporarily unavailable. Please try again." })
       
     }
     if (!user) {
